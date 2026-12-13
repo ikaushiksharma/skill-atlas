@@ -7,6 +7,16 @@ export type Location = {
   linked: boolean;
   state: string;
   version?: string;
+  cached?: boolean;
+  control?: {
+    supported: boolean;
+    agent?: string;
+    enabled?: boolean;
+    setting?: string;
+    file?: string;
+    note?: string;
+    reason?: string;
+  };
 };
 export type Skill = {
   id: string;
@@ -23,6 +33,7 @@ export type Inventory = {
   scannedAt: string;
   home: string;
   roots: string[];
+  projects: string[];
   depth: number;
   agents: string[];
   stats: { skills: number; packs: number; installations: number };

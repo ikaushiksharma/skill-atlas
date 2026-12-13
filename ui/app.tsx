@@ -6,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
+import { ManageDialog, type ManageRequest } from "./manage";
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -327,10 +328,14 @@ function SkillInspector({
   skill,
   home,
   onCopied,
+  onManage,
+  snapshot,
 }: {
   skill: Skill;
   home: string;
   onCopied: (s: string) => Promise<boolean>;
+  onManage: (request: ManageRequest) => void;
+  snapshot: boolean;
 }) {
   return (
     <>
@@ -407,6 +412,63 @@ function SkillInspector({
                     <code>{shortPath(l.project, home)}</code>
                   </div>
                 )}
+                {!snapshot && (
+                  <div className="location-actions">
+                    {l.control?.supported && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          onManage({
+                            action: "toggle",
+                            skill,
+                            location: l,
+                            enabled: !l.control?.enabled,
+                          })
+                        }
+                      >
+                        {l.control.enabled
+                          ? `Disable for ${l.control.agent}`
+                          : `Enable for ${l.control.agent}`}
+                      </Button>
+                    )}
+                    {!l.cached && !l.path.includes("/.system/") && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            onManage({ action: "move", skill, location: l })
+                          }
+                        >
+                          Move
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            onManage({ action: "remove", skill, location: l })
+                          }
+                        >
+                          Remove
+                        </Button>
+                      </>
+                    )}
+                    {l.control?.supported && (
+                      <span className="control-state">
+                        {l.control.agent} setting:{" "}
+                        {l.control.enabled
+                          ? l.control.setting && l.control.setting !== "on"
+                            ? l.control.setting
+                            : "enabled"
+                          : "disabled"}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {!snapshot && !l.control?.supported && l.control?.reason && (
+                  <p className="manage-hint">{l.control.reason}</p>
+                )}
               </div>
             ))}
           </div>
@@ -434,6 +496,7 @@ function App() {
   const [theme, setTheme] = useState(
     () => safeStorage.get("skill-atlas-theme") || "system",
   );
+  const [manage, setManage] = useState<ManageRequest | null>(null);
   const [dialog, setDialog] = useState<"shortcuts" | "coverage" | null>(null),
     [mobileNav, setMobileNav] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null),
@@ -543,6 +606,7 @@ function App() {
       document.documentElement.dataset.keyboard = "true";
       const target = e.target as HTMLElement,
         typing = target.matches('input,textarea,[contenteditable="true"]');
+      if (manage) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (selected) closeSkill();
@@ -625,7 +689,7 @@ function App() {
       document.removeEventListener("keydown", key, true);
       document.removeEventListener("pointerdown", pointer, true);
     };
-  }, [selected, dialog, mobileNav]);
+  }, [selected, dialog, mobileNav, manage]);
   const activeCount = [
     filters.query,
     filters.pack,
@@ -796,6 +860,14 @@ function App() {
                 <p>Everything your agents can draw on. All in one place.</p>
               </div>
               <div className="page-actions">
+                {!snapshot && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setManage({ action: "install" })}
+                  >
+                    Install skill
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   onClick={() => data && downloadInventory(data, visible)}
@@ -985,7 +1057,9 @@ function App() {
             <footer className="library-footer">
               <span>
                 <ShieldCheck />
-                Read-only inventory. Your skills stay untouched.
+                {snapshot
+                  ? "Saved snapshot · Management is available in the live app."
+                  : "Local skill management · Changes are reviewed before applying."}
               </span>
               <span>
                 {data &&
@@ -1008,6 +1082,8 @@ function App() {
               skill={inspectorSkill}
               home={data!.home}
               onCopied={copy}
+              onManage={setManage}
+              snapshot={snapshot}
             />
           )}
         </SheetContent>
@@ -1092,6 +1168,17 @@ function App() {
           )}
         </DialogContent>
       </Dialog>
+      {data && (
+        <ManageDialog
+          request={manage}
+          data={data}
+          onClose={() => setManage(null)}
+          onApplied={(updated, message) => {
+            setData(updated);
+            setNotice(message);
+          }}
+        />
+      )}
       <Toaster
         theme={
           theme === "dark" ? "dark" : theme === "light" ? "light" : "system"

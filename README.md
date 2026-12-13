@@ -1,11 +1,12 @@
 # Skill Atlas
 
-A local CLI with a polished browser UI for exploring agent skills, packs, and installation scope. The scanner and server use Node.js; the UI uses React, shadcn/ui with Radix primitives, Tailwind CSS, Lucide icons, and a locally bundled Inter font. Requires Node.js 20 or newer.
+A local CLI with a browser UI for exploring and managing agent skills, packs, and installation scope. The scanner and server use Node.js; the UI uses React, shadcn/ui with Radix primitives, Tailwind CSS, Lucide icons, and a locally bundled Inter font. Requires Node.js 20 or newer.
 
 ## Run
 
 ```sh
-cd /Users/kaushiksharma/Documents/Work/Projects/skill-atlas
+git clone https://github.com/ikaushiksharma/skill-atlas.git
+cd skill-atlas
 npm install
 npm start -- --root ..
 ```
@@ -29,6 +30,8 @@ To use a named command, run `npm link` once inside this directory, then `skill-a
 - Search, pack navigation, shadcn agent/scope/state filters, and sorting by name, pack, or installation count.
 - On-demand side inspector with Overview and Instructions tabs, installation paths, link targets, and copy actions. The grid keeps its position behind the inspector.
 - Light, dark, and system appearance with a shared indigo accent. Theme choice is saved locally.
+- Install skills from a local skill folder or a public GitHub repository, with a review step before copying.
+- Enable/disable supported Codex or Claude installations through their native settings; move individual standalone installations between scopes; remove them to a local recoverable trash.
 - Filtered JSON export, rescanning, scan coverage, broken-link notices, loading and empty states.
 - Desktop keyboard navigation and responsive mobile navigation. Reduced-motion preferences are respected.
 
@@ -57,7 +60,11 @@ Project discovery starts in the current working directory (or each `--root`), in
 
 Packs use plugin manifests or source repositories in skill lockfiles. Linked and identical copies are merged while preserving installation paths, agents, and projects; different contents remain separate. Codex and Claude plugin caches are inventoried with all discovered versions. Cached means present on disk, **not verified enabled**. Skills without pack metadata appear under Standalone skills; Codex system skills appear under Built-in skills.
 
-The tool reads skill files, skill lockfiles, plugin manifests and directory metadata. It does not execute skills or change installations. The server listens on loopback, rejects foreign Host headers, and exposes only its inventory and UI files. Exported JSON includes local paths and instructions. Keep exports and snapshots local unless you intend to share them.
+The live UI previews each change before applying it. Codex controls use `[[skills.config]]` in the user config and may require restarting Codex. Claude controls use `skillOverrides` in user or project-local settings; they match by name and can affect same-named skills at that scope. These show the setting managed here, not an authoritative effective state when higher-priority settings apply. Plugin cache and bundled skills remain managed by their owners.
+
+Move and remove support standalone top-level Shared, Codex and Claude folders. Dependent symlinks, special files, and destination conflicts are rejected. Moved originals and removed installations go to `.skill-atlas-trash` in the original scope; restore by moving the desired folder back and removing its timestamp suffix. Linked installs must be handled individually. Existing external skill-manager lockfiles are not modified, so those managers may report drift or restore removed skills. Moving a skill does not move agent visibility settings and may change its effective state. GitHub imports clone the selected public repository for preview; local imports can reference an absolute skill directory or a directory containing a pack. Restart with a project `--root` to make it available as an install target.
+
+The server listens on loopback, rejects foreign Host and Origin headers for changes, and uses a session token. Exported JSON and offline snapshots include local paths and instructions. Offline snapshots are read-only and cannot manage skills.
 
 ## Development checks
 

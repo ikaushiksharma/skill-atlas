@@ -59,7 +59,7 @@ export function scan({ home = os.homedir(), roots = [process.cwd()], depth = 6 }
     const record = records.get(key);
     if (record.locations.some(l => l.path === file)) return;
     let linked = false;
-    try { linked = fs.realpathSync(path.dirname(file)) !== path.dirname(file) || fs.lstatSync(file).isSymbolicLink(); } catch {}
+    try { linked = fs.lstatSync(path.dirname(file)).isSymbolicLink() || fs.lstatSync(file).isSymbolicLink(); } catch {}
     record.locations.push({ ...context, path: file, canonical, linked, state: broken ? 'Broken' : context.cached ? 'Cached' : 'Installed' });
   }
   function skillTree(dir, context, lock, level = 0, ancestors = new Set()) {
