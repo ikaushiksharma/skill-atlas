@@ -5,6 +5,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-installer-"));
+const expectedVersion = JSON.parse(
+  fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+).version;
 const binary = path.resolve(process.argv[2] || "dist/skill-atlas-darwin-arm64");
 try {
   const bin = path.join(root, "bin"),
@@ -29,14 +32,14 @@ try {
     PATH: bin + path.delimiter + process.env.PATH,
     ATLAS_FIXTURES: fixtures,
     SKILL_ATLAS_INSTALL_DIR: dest,
-    SKILL_ATLAS_VERSION: "1.1.0",
+    SKILL_ATLAS_VERSION: expectedVersion,
   };
   execFileSync("sh", ["install.sh"], { env, stdio: "pipe" });
   assert.match(
     execFileSync(path.join(dest, "skill-atlas"), ["--version"], {
       encoding: "utf8",
     }),
-    /1\.1\.0/,
+    new RegExp(expectedVersion.replaceAll(".", "\\.")),
   );
   fs.writeFileSync(
     path.join(fixtures, "SHA256SUMS"),
