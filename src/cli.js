@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { scan } from './scanner.js';
+import { snapshot } from './snapshot.js';
+
+const args = process.argv.slice(2), roots = [];
+let port = 4317, depth = 6, open = true, asJson = false, snapshotPath;
+function fail(message) { console.error(message); process.exit(1); }
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i];
+  if (arg === '--help' || arg === '-h') {
+    console.log('Skill Atlas — local skill inventory\n\nUsage: skill-atlas [--root PATH] [--port 4317] [--depth 6] [--no-open] [--json] [--snapshot FILE]\n\nScans global skills plus the current directory and its descendant projects.\nRepeat --root to scan additional workspaces. --json prints an inventory and exits.\n--snapshot FILE saves a standalone HTML inventory and exits.\nCached plugins are inventoried; their activation is not verified.');
+    process.exit(0);
+  }
+  else if (arg === '--root') { if (!args[i + 1] || args[i + 1].startsWith('--')) fail('--root needs a path'); roots.push(path.resolve(args[++i])); }
+  else if (arg === '--port') port = Number(args[++i]);
+  else if (arg === '--depth') depth = Number(args[++i]);
+  else if (arg === '--no-open') open = false;
+  else if (arg === '--json') asJson = true;
+  else if (arg === '--snapshot') { if (!args[i + 1] || args[i + 1].startsWith('--')) fail('--snapshot needs an output file'); snapshotPath = path.resolve(args[++i]); }
+  else fail(`Unknown option: ${arg}. See --help.`);
+}
+if (!Number.isInteger(port) || port < 0 || port > 65535) fail('Port must be an integer from 0 to 65535.');
+if (!Number.isInteger(depth) || depth < 0 || depth > 20) fail('Depth must be an integer from 0 to 20.');
+if (!roots.length) roots.push(process.cwd());
+const options = { roots, depth };
+let inventory = scan(options);
+if (asJson) { console.log(JSON.stringify(inventory, null, 2)); process.exit(0); }
+if (snapshotPath) {
+  try { fs.writeFileSync(snapshotPath, snapshot(inventory)); }
+  catch (e) { fail(`Could not save snapshot: ${e.message}`); }
+  console.log(`Saved ${inventory.stats.skills} skills to ${snapshotPath}`);
+  process.exit(0);
+}
+const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
+const assets = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+const server = http.createServer((req, res) => {
+  const host = req.headers.host;
+  if (!host || !['127.0.0.1', 'localhost'].some(h => host === `${h}:${server.address().port}`)) { res.writeHead(403).end('Invalid host'); return; }
+  res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data:; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405).end(); return; }
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname === '/api/skills') {
+    if (url.searchParams.has('refresh')) inventory = scan(options);
+    res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(req.method === 'HEAD' ? undefined : JSON.stringify(inventory)); return;
+  }
+  const asset = assets[url.pathname];
+  if (!asset) { res.writeHead(404).end('Not found'); return; }
+  res.writeHead(200, { 'Content-Type': `${asset[1]}; charset=utf-8` });
+  res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(path.join(publicDir, asset[0])));
+});
+server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is in use. Try --port ${port + 1}.` : `${e.message}\nYou can save an offline UI with --snapshot skills.html.`); process.exitCode = 1; });
+server.listen(port, '127.0.0.1', () => {
+  const url = `http://127.0.0.1:${server.address().port}`;
+  console.log(`\nSkill Atlas  ${url}\n${inventory.stats.skills} skills · ${inventory.stats.packs} groups · ${inventory.stats.installations} installations\nWorkspace: ${roots.join(', ')}\nPress Ctrl+C to stop.\n`);
+  if (open) {
+    const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer.exe' : 'xdg-open';
+    const child = spawn(command, [url], { stdio: 'ignore' });
+    child.on('error', () => console.log(`Open ${url} in your browser.`)); child.unref();
+  }
+});
