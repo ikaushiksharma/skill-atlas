@@ -112,3 +112,7 @@ npm run build
 npm run typecheck
 npm test
 ```
+
+## Sponsor
+
+If Skill Atlas is useful to you, consider [sponsoring me on GitHub](https://github.com/sponsors/ikaushiksharma) to support its development.
