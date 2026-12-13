@@ -2,9 +2,8 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { scan } from "./scanner.js";
+import { readAsset, appVersion } from "./assets.js";
 import { snapshot } from "./snapshot.js";
 import { createManager } from "./manager.js";
 import { randomBytes } from "node:crypto";
@@ -15,37 +14,52 @@ let port = 4317,
   depth = 6,
   open = true,
   asJson = false,
-  snapshotPath;
+  snapshotPath,
+  explicitPort = false;
 function fail(message) {
   console.error(message);
   process.exit(1);
 }
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
+  if (arg === "--version" || arg === "-v" || arg === "version") {
+    console.log(`skill-atlas ${appVersion()}`);
+    process.exit(0);
+  }
   if (arg === "--help" || arg === "-h") {
     console.log(
-      "Skill Atlas — local skill inventory\n\nUsage: skill-atlas [--root PATH] [--port 4317] [--depth 6] [--no-open] [--json] [--snapshot FILE]\n\nScans global skills plus the current directory and its descendant projects.\nRepeat --root to scan additional workspaces. --json prints an inventory and exits.\n--snapshot FILE saves a standalone HTML inventory and exits.\nCached plugins are inventoried; their activation is not verified.",
+      "Skill Atlas — local skill inventory\n\nUsage: skill-atlas [PATH ...] [--root PATH] [--port 4317] [--depth 6] [--no-open] [--json] [--snapshot FILE] [--version]\n\nScans global skills plus the current directory and its descendant projects.\nRepeat --root to scan additional workspaces. --json prints an inventory and exits.\n--snapshot FILE saves a standalone HTML inventory and exits.\nCached plugins are inventoried; their activation is not verified.",
     );
     process.exit(0);
   } else if (arg === "--root") {
     if (!args[i + 1] || args[i + 1].startsWith("--"))
       fail("--root needs a path");
     roots.push(path.resolve(args[++i]));
-  } else if (arg === "--port") port = Number(args[++i]);
-  else if (arg === "--depth") depth = Number(args[++i]);
+  } else if (arg === "--port") {
+    port = Number(args[++i]);
+    explicitPort = true;
+  } else if (arg === "--depth") depth = Number(args[++i]);
   else if (arg === "--no-open") open = false;
   else if (arg === "--json") asJson = true;
   else if (arg === "--snapshot") {
     if (!args[i + 1] || args[i + 1].startsWith("--"))
       fail("--snapshot needs an output file");
     snapshotPath = path.resolve(args[++i]);
-  } else fail(`Unknown option: ${arg}. See --help.`);
+  } else if (!arg.startsWith("-")) roots.push(path.resolve(arg));
+  else fail(`Unknown option: ${arg}. See --help.`);
 }
 if (!Number.isInteger(port) || port < 0 || port > 65535)
   fail("Port must be an integer from 0 to 65535.");
 if (!Number.isInteger(depth) || depth < 0 || depth > 20)
   fail("Depth must be an integer from 0 to 20.");
 if (!roots.length) roots.push(process.cwd());
+for (const root of roots) {
+  try {
+    if (!fs.statSync(root).isDirectory()) fail(`Not a directory: ${root}`);
+  } catch {
+    fail(`Directory not found: ${root}`);
+  }
+}
 const options = { roots, depth };
 const manager = createManager(options);
 const sessionToken = randomBytes(32).toString("hex");
@@ -63,7 +77,6 @@ if (snapshotPath) {
   console.log(`Saved ${inventory.stats.skills} skills to ${snapshotPath}`);
   process.exit(0);
 }
-const publicDir = fileURLToPath(new URL("../public/", import.meta.url));
 const assets = {
   "/": ["index.html", "text/html"],
   "/app.js": ["app.js", "text/javascript"],
@@ -142,11 +155,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   res.writeHead(200, { "Content-Type": `${asset[1]}; charset=utf-8` });
-  res.end(
-    req.method === "HEAD"
-      ? undefined
-      : fs.readFileSync(path.join(publicDir, asset[0])),
-  );
+  res.end(req.method === "HEAD" ? undefined : readAsset(asset[0]));
 });
 server.on("close", () => manager.close());
 for (const signal of ["SIGINT", "SIGTERM"])
@@ -155,6 +164,11 @@ for (const signal of ["SIGINT", "SIGTERM"])
     server.close(() => process.exit(0));
   });
 server.on("error", (e) => {
+  if (e.code === "EADDRINUSE" && !explicitPort) {
+    port = 0;
+    server.listen(0, "127.0.0.1");
+    return;
+  }
   console.error(
     e.code === "EADDRINUSE"
       ? `Port ${port} is in use. Try --port ${port + 1}.`

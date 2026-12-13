@@ -1,28 +1,67 @@
 # Skill Atlas
 
-A local CLI with a browser UI for exploring and managing agent skills, packs, and installation scope. The scanner and server use Node.js; the UI uses React, shadcn/ui with Radix primitives, Tailwind CSS, Lucide icons, and a locally bundled Inter font. Requires Node.js 20 or newer.
+A local CLI with a browser UI for exploring and managing agent skills, packs, and installation scope. The standalone CLI embeds a Bun runtime; source development uses Node.js. The UI uses React, shadcn/ui with Radix primitives, Tailwind CSS, Lucide icons, and a locally bundled Inter font.
 
-## Run
+## Install
+
+macOS (Apple Silicon or Intel) and Linux (ARM64 or x64):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ikaushiksharma/skill-atlas/main/install.sh | sh
+```
+
+The installer downloads a standalone executable from GitHub Releases, verifies its SHA-256 checksum, and installs it into `~/.local/bin`. Node.js, npm, and Bun are not required. If that directory is not in your PATH, add it to your shell configuration. The installer prints the directory and does not edit your shell profile.
+
+Windows x64: download `skill-atlas-windows-x64.exe` from [GitHub Releases](https://github.com/ikaushiksharma/skill-atlas/releases/latest), rename it to `skill-atlas.exe`, and place it in a directory on PATH.
+
+## Use
+
+```sh
+skill-atlas                    # global skills plus the current workspace
+skill-atlas .                  # current project
+skill-atlas /path/to/project    # a particular project
+skill-atlas ~/work/project-a ~/work/project-b
+skill-atlas --no-open --port 4320
+skill-atlas --json > inventory.json
+skill-atlas --snapshot skills.html
+skill-atlas --version
+skill-atlas --help
+```
+
+The CLI opens the local UI at http://127.0.0.1:4317. If the default port is busy, it chooses a free port and prints the URL. An explicitly requested occupied port reports an error. Stop the server with Ctrl+C. All UI assets are embedded in the executable and served locally. Git is required only when importing skills from GitHub.
+
+Update by running the installer again. To install a particular version or location:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ikaushiksharma/skill-atlas/main/install.sh -o install-skill-atlas.sh
+SKILL_ATLAS_VERSION=1.1.0 SKILL_ATLAS_INSTALL_DIR="$HOME/.local/bin" sh install-skill-atlas.sh
+```
+
+Uninstall by deleting `~/.local/bin/skill-atlas` (or your chosen installation path). Skill installations, agent settings, and local trash are preserved.
+
+## Develop from source
+
+Requires Node.js 20+; standalone compilation additionally requires Bun 1.3.14.
 
 ```sh
 git clone https://github.com/ikaushiksharma/skill-atlas.git
 cd skill-atlas
-npm install
+npm ci
 npm start -- --root ..
 ```
 
-The UI builds automatically and opens at http://127.0.0.1:4317. Stop with Ctrl+C. All UI assets are served locally.
+The UI builds automatically. After editing `ui/`, run `npm run build` or restart `npm start`. Prebuilt web assets live in `public/`; the scanner and management server live in `src/`.
 
 ```sh
-node src/cli.js --root ../my-project --root ../another-project
-node src/cli.js --no-open --port 4320
-node src/cli.js --json > inventory.json
-node src/cli.js --help
+npm run build:binary
+node scripts/build-binary.mjs bun-linux-x64-baseline
+node scripts/smoke-binary.mjs dist/skill-atlas-darwin-arm64
+node scripts/installer-smoke.mjs dist/skill-atlas-darwin-arm64
 ```
 
-After editing UI source in `ui/`, run `npm run build` (or restart with `npm start`). Prebuilt assets live in `public/`. The scanner is in `src/scanner.js`.
+Supported binary targets: macOS ARM64/x64, Linux ARM64/x64, and Windows x64. Binaries embed the runtime and UI. Linux builds target glibc; Alpine/musl is not currently supported. Binary outputs and temporary embedding source are ignored by Git.
 
-To use a named command, run `npm link` once inside this directory, then `skill-atlas --root /path/to/workspace` from anywhere.
+The release workflow runs checks, builds all five targets, smoke-tests native targets, and publishes binaries plus `SHA256SUMS` when a `v<package-version>` tag is pushed. Manual workflow runs build artifacts without publishing a release.
 
 ## Interface
 
@@ -50,7 +89,7 @@ npm run build
 node src/cli.js --root .. --snapshot skills.html
 ```
 
-Open `skills.html` directly in your browser. Search, packs, filters, theme switching, instructions and JSON export work offline. Regenerate the file to rescan. Clipboard copy depends on browser permissions. The snapshot contains local paths and skill instructions.
+The standalone CLI can generate this with `skill-atlas --snapshot skills.html`. Open `skills.html` directly in your browser. Search, packs, filters, theme switching, instructions and JSON export work offline. Regenerate the file to rescan. Clipboard copy depends on browser permissions. The snapshot contains local paths and skill instructions.
 
 ## Discovery and meaning of labels
 
