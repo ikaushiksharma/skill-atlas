@@ -34,7 +34,7 @@ Update by running the installer again. To install a particular version or locati
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ikaushiksharma/skill-atlas/main/install.sh -o install-skill-atlas.sh
-SKILL_ATLAS_VERSION=1.1.1 SKILL_ATLAS_INSTALL_DIR="$HOME/.local/bin" sh install-skill-atlas.sh
+SKILL_ATLAS_VERSION=1.1.2 SKILL_ATLAS_INSTALL_DIR="$HOME/.local/bin" sh install-skill-atlas.sh
 ```
 
 Uninstall by deleting `~/.local/bin/skill-atlas` (or your chosen installation path). Skill installations, agent settings, and local trash are preserved.
