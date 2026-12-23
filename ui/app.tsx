@@ -135,6 +135,38 @@ const safeStorage = {
 };
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const mod = isMac ? "⌘" : "Ctrl";
+
+// Render once at double resolution so searching doesn't redraw the landscape.
+function LibraryTerrain() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = canvas.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, 900, 240);
+    for (let row = 0; row < 88; row++) {
+      const depth = row / 88;
+      const crest = 510 + 110 * Math.sin(depth * 5);
+      for (let col = -140; col <= 140; col++) {
+        const x = 450 + col * (3.3 + depth * 2.5);
+        const distance = (x - crest) / (125 + depth * 90);
+        const ridge = Math.exp(-(distance ** 2));
+        const ripple = Math.sin(x / 43 + depth * 10) * 13
+          + Math.cos(x / 21 - depth * 7) * 5;
+        const y = 151 + depth * 124 - ridge * (128 - depth * 64 + ripple)
+          + 18 * Math.sin(x / 80 - depth * 6);
+        const light = ridge * (1 - depth);
+        ctx.fillStyle = light > 0.76 ? "#69baff" : "#176cff";
+        ctx.globalAlpha = 0.28 + light * 0.69;
+        ctx.beginPath();
+        ctx.arc(x, y, 0.82 + depth * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }, []);
+  return <canvas ref={canvas} className="library-terrain" width={1800} height={480} aria-hidden="true" />;
+}
+
 function Hint({
   label,
   children,
@@ -494,7 +526,7 @@ function App() {
     [selected, setSelected] = useState<string | null>(null),
     [sort, setSort] = useState("name");
   const [theme, setTheme] = useState(
-    () => safeStorage.get("skill-atlas-theme") || "system",
+    () => safeStorage.get("skill-atlas-theme") || "dark",
   );
   const [manage, setManage] = useState<ManageRequest | null>(null);
   const [dialog, setDialog] = useState<"shortcuts" | "coverage" | null>(null),
@@ -704,7 +736,7 @@ function App() {
           <Layers3 strokeWidth={1.7} />
         </span>
         <span>
-          Skill Atlas<span className="brand-subtitle">Your agent toolkit</span>
+          Skill Atlas<span className="brand-subtitle">Agent skill manager</span>
         </span>
       </div>
       <nav aria-label="Skill library">
@@ -847,52 +879,57 @@ function App() {
             </div>
           </header>
           <main id="main-content">
-            <div className="page-heading">
-              <div>
-                <div className="title-row">
-                  <h1>{filters.pack || "Your skill library"}</h1>
-                  <Badge variant="secondary" className="total-badge">
-                    {filters.pack
-                      ? packs.find(([p]) => p === filters.pack)?.[1]
-                      : (data?.stats.skills ?? "…")}
-                  </Badge>
+            <section className="library-intro" aria-labelledby="library-title">
+              <LibraryTerrain />
+              <div className="page-heading">
+                <div>
+                  <div className="title-row">
+                    <h1 id="library-title">{filters.pack || "Skill library"}</h1>
+                  </div>
+                  <p>Browse global and project skills across your agents.</p>
                 </div>
-                <p>Everything your agents can draw on. All in one place.</p>
-              </div>
-              <div className="page-actions">
-                {!snapshot && (
+                <div className="page-actions">
+                  {!snapshot && (
+                    <Button
+                      onClick={() => setManage({ action: "install" })}
+                    >
+                      Install skill
+                      <ArrowUpRight data-icon="inline-end" />
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
-                    onClick={() => setManage({ action: "install" })}
+                    onClick={() => data && downloadInventory(data, visible)}
+                    disabled={!data}
+                    aria-label="Export JSON"
                   >
-                    Install skill
+                    <ArrowDownToLine data-icon="inline-start" />
+                    Export
                   </Button>
-                )}
-                <Button
-                  variant="outline"
-                  onClick={() => data && downloadInventory(data, visible)}
-                  disabled={!data}
-                  aria-label="Export JSON"
-                >
-                  <ArrowDownToLine data-icon="inline-start" />
-                  Export
-                </Button>
-                <Button
-                  onClick={() => load(true)}
-                  disabled={loading || snapshot}
-                >
-                  <RefreshCw
-                    data-icon="inline-start"
-                    className={cn(loading && "spin")}
-                  />
-                  {snapshot
-                    ? "Saved snapshot"
-                    : loading
-                      ? "Scanning…"
-                      : "Rescan"}
-                </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => load(true)}
+                    disabled={loading || snapshot}
+                  >
+                    <RefreshCw
+                      data-icon="inline-start"
+                      className={cn(loading && "spin")}
+                    />
+                    {snapshot
+                      ? "Saved snapshot"
+                      : loading
+                        ? "Scanning…"
+                        : "Rescan"}
+                  </Button>
+                </div>
               </div>
-            </div>
+              <dl className="library-stats" aria-label="Library overview">
+                <div><dt>Skills</dt><dd>{data?.stats.skills ?? "—"}</dd></div>
+                <div><dt>Packs & sources</dt><dd>{data?.stats.packs ?? "—"}</dd></div>
+                <div><dt>Agents</dt><dd>{data?.agents.length ?? "—"}</dd></div>
+                <div><dt>Installations</dt><dd>{data?.stats.installations ?? "—"}</dd></div>
+              </dl>
+            </section>
             <div className="filterbar">
               <InputGroup className="library-search">
                 <InputGroupAddon>

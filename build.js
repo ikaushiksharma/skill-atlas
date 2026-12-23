@@ -17,13 +17,13 @@ execFileSync(
 );
 const font = fs.readFileSync(
   new URL(
-    "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
+    "node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2",
     import.meta.url,
   ),
 );
 fs.appendFileSync(
   new URL("public/style.css", import.meta.url),
-  `\n@font-face{font-family:'Inter Variable';font-style:normal;font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,${font.toString("base64")}) format('woff2')}`,
+  `\n@font-face{font-family:'Geist Variable';font-style:normal;font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,${font.toString("base64")}) format('woff2')}`,
 );
 await build({
   absWorkingDir: root,
