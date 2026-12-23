@@ -1,6 +1,12 @@
 # Skill Atlas
 
-A local CLI with a browser UI for exploring and managing agent skills, packs, and installation scope. The standalone CLI embeds a Bun runtime; source development uses Node.js. The UI uses React, shadcn/ui with Radix primitives, Tailwind CSS, Lucide icons, and a locally bundled Inter font.
+A local CLI with a browser UI for exploring and managing agent skills, packs, and installation scope. The standalone CLI embeds a Bun runtime; source development uses Node.js. The UI uses React, shadcn/ui with Radix primitives, Tailwind CSS, Lucide icons, and a locally bundled Geist font.
+
+## Preview
+
+![Skill Atlas with the Swarm AI inspired interface](docs/images/skill-atlas-swarm-preview.png)
+
+Explore all installed skills in one searchable grid, then inspect or manage each installation from the side panel.
 
 ## Install
 
@@ -68,7 +74,7 @@ The release workflow runs checks, builds all five targets, smoke-tests native ta
 - Card grid with descriptions, pack/source, agent labels, global/project scope, and installation states.
 - Search, pack navigation, shadcn agent/scope/state filters, and sorting by name, pack, or installation count.
 - On-demand side inspector with Overview and Instructions tabs, installation paths, link targets, and copy actions. The grid keeps its position behind the inspector.
-- Light, dark, and system appearance with a shared indigo accent. Theme choice is saved locally.
+- Light, dark, and system appearance with an electric blue accent and a point field inspired by the Swarm AI reference. Theme choice is saved locally.
 - Install skills from a local skill folder or a public GitHub repository, with a review step before copying.
 - Enable/disable supported Codex or Claude installations through their native settings; move individual standalone installations between scopes; remove them to a local recoverable trash.
 - Filtered JSON export, rescanning, scan coverage, broken-link notices, loading and empty states.
