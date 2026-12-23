@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { update } from "./update.js";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -20,6 +21,15 @@ function fail(message) {
   console.error(message);
   process.exit(1);
 }
+if (args.includes("--update")) {
+  if (args.length !== 1) fail("Run skill-atlas --update on its own.");
+  try {
+    console.log(await update());
+    process.exit(0);
+  } catch (error) {
+    fail(`Update failed: ${error.message}`);
+  }
+}
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
   if (arg === "--version" || arg === "-v" || arg === "version") {
@@ -28,7 +38,7 @@ for (let i = 0; i < args.length; i++) {
   }
   if (arg === "--help" || arg === "-h") {
     console.log(
-      "Skill Atlas — local skill inventory\n\nUsage: skill-atlas [PATH ...] [--root PATH] [--port 4317] [--depth 6] [--no-open] [--json] [--snapshot FILE] [--version]\n\nScans global skills plus the current directory and its descendant projects.\nRepeat --root to scan additional workspaces. --json prints an inventory and exits.\n--snapshot FILE saves a standalone HTML inventory and exits.\nCached plugins are inventoried; their activation is not verified.",
+      "Skill Atlas — local skill inventory\n\nUsage: skill-atlas [PATH ...] [--root PATH] [--port 4317] [--depth 6] [--no-open] [--json] [--snapshot FILE] [--version]\n       skill-atlas --update\n\nScans global skills plus the current directory and its descendant projects.\nRepeat --root to scan additional workspaces. --json prints an inventory and exits.\n--snapshot FILE saves a standalone HTML inventory and exits.\n--update installs the latest stable standalone release and exits.\nCached plugins are inventoried; their activation is not verified.",
     );
     process.exit(0);
   } else if (arg === "--root") {

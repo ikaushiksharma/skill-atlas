@@ -40,4 +40,4 @@ if ! cp "$temp_dir/$asset" "$staged" || ! chmod 755 "$staged" || ! mv -f "$stage
 fi
 printf '\nInstalled Skill Atlas at %s/skill-atlas\n' "$install_dir"
 case ":$PATH:" in *":$install_dir:"*) printf 'Run: skill-atlas\n';; *) printf 'Add this directory to your PATH, then run skill-atlas:\n  %s\n' "$install_dir";; esac
-printf 'Open a project: skill-atlas /path/to/project\nUpdate: run this installer again.\n'
+printf 'Open a project: skill-atlas /path/to/project\nUpdate: skill-atlas --update (older versions: run this installer again).\n'

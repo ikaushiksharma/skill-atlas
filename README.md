@@ -36,11 +36,25 @@ skill-atlas --help
 
 The CLI opens the local UI at http://127.0.0.1:4317. If the default port is busy, it chooses a free port and prints the URL. An explicitly requested occupied port reports an error. Stop the server with Ctrl+C. All UI assets are embedded in the executable and served locally. Git is required only when importing skills from GitHub.
 
-Update by running the installer again. To install a particular version or location:
+## Update
+
+Run this command from any directory with a standalone build that supports self-updates:
+
+```sh
+skill-atlas --update
+```
+
+Skill Atlas checks the latest stable GitHub release. If a newer version is available, it verifies the SHA-256 checksum and runs the downloaded binary with `--version` before replacing the executable in place. Restart any running Skill Atlas sessions to use the new version. Your skills and settings stay in place.
+
+**Upgrading from v1.1.3 or earlier?** Run the [installer](#install) again on macOS or Linux, or replace the Windows executable with the latest download. Once `skill-atlas --help` lists `--update`, you can use it for future upgrades.
+
+For a source checkout, run `git pull --ff-only`, `npm ci`, then `npm run build` in the repository.
+
+To install a particular version or location on macOS or Linux:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ikaushiksharma/skill-atlas/main/install.sh -o install-skill-atlas.sh
-SKILL_ATLAS_VERSION=1.1.2 SKILL_ATLAS_INSTALL_DIR="$HOME/.local/bin" sh install-skill-atlas.sh
+SKILL_ATLAS_VERSION=1.1.3 SKILL_ATLAS_INSTALL_DIR="$HOME/.local/bin" sh install-skill-atlas.sh
 ```
 
 Uninstall by deleting `~/.local/bin/skill-atlas` (or your chosen installation path). Skill installations, agent settings, and local trash are preserved.
