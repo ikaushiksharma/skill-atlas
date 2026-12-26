@@ -193,6 +193,11 @@ export function createManager({
       );
       if (github) {
         staging = fs.mkdtempSync(path.join(os.tmpdir(), "skill-atlas-"));
+        // A skill at the root of a repository is named after this folder.
+        const checkout = path.join(
+          staging,
+          safeName(github[2]) ? github[2] : "repo",
+        );
         try {
           execFileSync(
             "git",
@@ -204,7 +209,7 @@ export function createManager({
               "--no-tags",
               "--",
               `https://github.com/${github[1]}/${github[2]}.git`,
-              path.join(staging, "repo"),
+              checkout,
             ],
             {
               stdio: "pipe",
@@ -212,7 +217,7 @@ export function createManager({
               env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
             },
           );
-          sourceDir = path.join(staging, "repo");
+          sourceDir = checkout;
         } catch (e) {
           fs.rmSync(staging, { recursive: true, force: true });
           throw new Error(
@@ -459,7 +464,13 @@ export function createManager({
           throw new Error("Settings changed after preview. Review again.");
         if (plan.agent === "Codex") {
           if (current) TOML.parse(current);
-          const next = `${current.trimEnd()}\n\n[[skills.config]]\npath = ${JSON.stringify(plan.locationPath)}\nenabled = ${plan.enabled}\n`;
+          const block = (enabled) =>
+            `\n\n[[skills.config]]\npath = ${JSON.stringify(plan.locationPath)}\nenabled = ${enabled}\n`;
+          // Drop what earlier toggles wrote, or the file grows on every one.
+          const kept = `${current.trimEnd()}\n`
+            .replaceAll(block(true), "\n")
+            .replaceAll(block(false), "\n");
+          const next = kept.trimEnd() + block(plan.enabled);
           TOML.parse(next);
           atomicWrite(plan.config, next);
         } else {

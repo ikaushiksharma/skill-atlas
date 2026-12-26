@@ -209,3 +209,56 @@ test("install refuses out-of-scope projects, destination collisions and symlinks
     /already exists/,
   );
 });
+test("repeated toggles leave one entry in the Codex settings", (t) => {
+  const { home, write, manager } = setup(t);
+  const config = path.join(home, ".codex/config.toml");
+  write(path.join(home, ".agents/skills/demo/SKILL.md"), content);
+  write(config, 'model = "example"\n');
+  const skill = manager.inventory().skills[0];
+  for (const enabled of [false, true, false]) {
+    const plan = manager.prepare({
+      action: "toggle",
+      skillId: skill.id,
+      locationPath: skill.locations[0].path,
+      enabled,
+    });
+    manager.apply(plan.id);
+    assert.equal(
+      manager.inventory().skills[0].locations[0].control.enabled,
+      enabled,
+    );
+  }
+  const saved = fs.readFileSync(config, "utf8");
+  assert.equal(saved.match(/\[\[skills\.config\]\]/g).length, 1);
+  assert.match(saved, /^model = "example"\n/);
+});
+test(
+  "a skill at the root of a GitHub repository keeps the repository's name",
+  { skip: process.platform === "win32" },
+  (t) => {
+    const { root, project, write, manager } = setup(t);
+    // Stands in for git: "clones" a repository that is itself one skill.
+    const bin = path.join(root, "bin");
+    write(
+      path.join(bin, "git"),
+      '#!/bin/sh\nfor dir; do :; done\nmkdir -p "$dir" && printf hello > "$dir/SKILL.md"\n',
+    );
+    fs.chmodSync(path.join(bin, "git"), 0o755);
+    const { PATH } = process.env;
+    process.env.PATH = `${bin}${path.delimiter}${PATH}`;
+    t.after(() => {
+      process.env.PATH = PATH;
+    });
+    const plan = manager.prepare({
+      action: "install",
+      source: "someone/useful-skill",
+      agent: "Claude Code",
+      scope: "Project",
+      project,
+    });
+    manager.apply(plan.id);
+    assert.ok(
+      fs.existsSync(path.join(project, ".claude/skills/useful-skill/SKILL.md")),
+    );
+  },
+);
