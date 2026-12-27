@@ -109,7 +109,14 @@ const server = http.createServer(async (req, res) => {
   );
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
-  const url = new URL(req.url, "http://localhost");
+  // A path such as "//" is not a valid URL, and throwing here would end the process.
+  const url = URL.canParse(req.url, "http://localhost")
+    ? new URL(req.url, "http://localhost")
+    : null;
+  if (!url) {
+    res.writeHead(400).end("Bad request");
+    return;
+  }
   if (url.pathname === "/api/session" && req.method === "GET") {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ token: sessionToken }));
