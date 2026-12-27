@@ -466,10 +466,11 @@ export function createManager({
           if (current) TOML.parse(current);
           const block = (enabled) =>
             `\n\n[[skills.config]]\npath = ${JSON.stringify(plan.locationPath)}\nenabled = ${enabled}\n`;
-          // Drop what earlier toggles wrote, or the file grows on every one.
+          // Keep the trailing newline so adjacent entries can also match.
+          // Only remove the exact blocks written by Skill Atlas.
           const kept = `${current.trimEnd()}\n`
-            .replaceAll(block(true), "\n")
-            .replaceAll(block(false), "\n");
+            .replaceAll(block(true).slice(0, -1), "")
+            .replaceAll(block(false).slice(0, -1), "");
           const next = kept.trimEnd() + block(plan.enabled);
           TOML.parse(next);
           atomicWrite(plan.config, next);
